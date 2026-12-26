@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Рыцарский бой — Адвент-дуэль 2026</title>
+<style>
+  :root {
+    --bg1: #0b1628;
+    --bg2: #162947;
+    --card: rgba(15, 29, 52, 0.9);
+    --border: rgba(255, 214, 102, 0.3);
+    --gold: #f7c948;
+    --gold-dark: #d49b1a;
+    --red: #ef476f;
+    --red-dark: #b8284b;
+    --blue: #3a86ff;
+    --cyan: #56cfe1;
+    --green: #06d6a0;
+    --text: #f4f7fb;
+    --muted: #9db0cc;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden;
+    background: radial-gradient(circle at top, #1d3557 0%, var(--bg1) 68%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  }
+  #snow-canvas, #fx-canvas {
+    position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1;
+  }
+  #fx-canvas { z-index: 25; }
+  .app {
+    position: relative; z-index: 5;
+    width: 100%; max-width: 440px; height: 100dvh;
+    margin: 0 auto; padding: 12px 14px 14px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .app.shake { animation: shake 0.32s ease; }
+  .app.shake-hard { animation: shakeHard 0.4s ease; }
+  @keyframes shake {
+    0%, 100% { transform: translate(0, 0); }
+    20% { transform: translate(-6px, 3px); }
+    40% { transform: translate(6px, -3px); }
+    60% { transform: translate(-4px, -2px); }
+    80% { transform: translate(4px, 2px); }
+  }
+  @keyframes shakeHard {
+    0%, 100% { transform: translate(0, 0); }
+    15% { transform: translate(-11px, 5px); }
+    30% { transform: translate(11px, -5px); }
+    50% { transform: translate(-8px, -4px); }
+    70% { transform: translate(8px, 4px); }
+    85% { transform: translate(-4px, 2px); }
+  }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .pill {
+    background: rgba(12, 23, 42, 0.82); border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 700;
+    display: inline-flex; align-items: center; gap: 6px; color: var(--text);
+  }
+  .pill.gold { border-color: var(--border); color: var(--gold); }
+  .icon-btn {
+    width: 36px; height: 36px; border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.16); background: rgba(12, 23, 42, 0.85);
+    color: var(--text); font-size: 16px; display: grid; place-items: center; cursor: pointer;
+  }
+  .screen { display: none; flex: 1; flex-direction: column; justify-content: space-between; min-height: 0; }
+  .screen.active { display: flex; }
+
+  /* LORE MODAL */
+  .lore-card {
+    background: linear-gradient(160deg, #162947 0%, #0d1b33 100%);
+    border: 1px solid rgba(247, 201, 72, 0.45);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
+  }
+  .lore-badge {
+    display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: 0.08em;
+    color: var(--gold); border: 1px solid var(--border); background: rgba(247,201,72,0.12);
+    padding: 4px 12px; border-radius: 999px; margin-bottom: 10px;
+  }
+  .lore-text {
+    font-size: 13.5px; line-height: 1.5; color: #dbe6f5; margin: 10px 0 18px;
+    text-align: center;
+  }
+  .lore-text b { color: var(--gold); }
+
+  /* MENU */
+  .hero { text-align: center; margin-top: 8px; }
+  .badge {
+    display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: 0.08em;
+    color: var(--gold); border: 1px solid var(--border); background: rgba(247,201,72,0.1);
+    padding: 4px 12px; border-radius: 999px; margin-bottom: 8px;
+  }
+  h1 {
+    margin: 0; font-size: 34px; line-height: 1.02; font-weight: 900; letter-spacing: 0.01em;
+    text-transform: uppercase;
+  }
+  h1 span { color: var(--gold); display: block; }
+  .subtitle {
+    margin: 8px auto 0; max-width: 340px; font-size: 12.5px; line-height: 1.38; color: var(--muted);
+  }
+  .arena-preview {
+    display: flex; align-items: center; justify-content: space-around;
+    padding: 6px 0; flex: 1; max-height: 160px;
+  }
+  .vs-badge { font-size: 24px; font-weight: 900; color: var(--gold); letter-spacing: 0.06em; }
+  .panel {
+    background: var(--card); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 20px; padding: 14px; backdrop-filter: blur(10px);
+    display: flex; flex-direction: column; gap: 11px;
+  }
+  .section-label {
+    font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: var(--muted);
+    text-transform: uppercase; text-align: center;
+  }
+  .seg-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .seg-btn {
+    border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.04);
+    color: var(--text); border-radius: 12px; padding: 9px 4px;
+    font-size: 12px; font-weight: 800; cursor: pointer; text-align: center; line-height: 1.2;
+    transition: all 0.12s ease;
+  }
+  .seg-btn small { display: block; font-size: 10px; color: var(--muted); font-weight: 500; margin-top: 2px; }
+  .seg-btn.active {
+    border-color: var(--gold); background: rgba(247,201,72,0.15); color: var(--gold);
+  }
+  .seg-btn.active small { color: #ffe7a3; }
+  .cta {
+    width: 100%; border: none; border-radius: 14px; padding: 14px 16px;
+    font-size: 16px; font-weight: 900; cursor: pointer; letter-spacing: 0.03em;
+    transition: transform 0.08s ease, opacity 0.15s ease;
+  }
+  .cta:active { transform: scale(0.98); }
+  .cta.gold { background: linear-gradient(180deg, #ffd866 0%, var(--gold) 100%); color: #161b26; box-shadow: 0 5px 0 var(--gold-dark); }
+  .cta.red { background: linear-gradient(180deg, #ff6384 0%, var(--red) 100%); color: #fff; box-shadow: 0 5px 0 var(--red-dark); }
+  .cta:disabled { opacity: 0.38; cursor: not-allowed; box-shadow: none; }
+
+  /* GAME HUD */
+  .hud-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+  .hp-card {
+    background: rgba(12, 23, 42, 0.82); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 14px; padding: 8px 10px; position: relative;
+  }
+  .hp-card.low { border-color: rgba(239,71,111,0.85); animation: pulseLow 0.85s infinite; }
+  @keyframes pulseLow { 0%,100% { box-shadow: 0 0 0 rgba(239,71,111,0); } 50% { box-shadow: 0 0 16px rgba(239,71,111,0.55); } }
+  .hp-name { font-size: 12px; font-weight: 800; display: flex; justify-content: space-between; align-items: center; }
+  .hp-name.p1 { color: #7cc4ff; }
+  .hp-name.p2 { color: #ff85a1; }
+  .rage-tag { font-size: 9.5px; background: var(--gold); color: #111; padding: 1px 6px; border-radius: 99px; font-weight: 900; }
+  .hp-bar { height: 7px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; margin: 5px 0 4px; }
+  .hp-fill { height: 100%; border-radius: 99px; transition: width 0.25s ease; }
+  .hp-fill.p1 { background: linear-gradient(90deg, #3a86ff, #56cfe1); }
+  .hp-fill.p2 { background: linear-gradient(90deg, #ef476f, #ff9f1c); }
+  .hearts { font-size: 11px; letter-spacing: 1px; }
+
+  .timer-row {
+    display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; color: var(--muted);
+    margin: 6px 2px 3px;
+  }
+  .timer-row .mid { color: var(--gold); }
+  .timer-track { height: 5px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; }
+  .timer-fill { height: 100%; width: 100%; background: var(--gold); transition: width 0.1s linear; }
+
+  /* ARENA & FIGHTERS */
+  .arena {
+    position: relative; flex: 1; min-height: 185px; margin: 8px 0;
+    border-radius: 18px; border: 1px solid rgba(255,255,255,0.14);
+    background: radial-gradient(circle at 50% 42%, rgba(58,134,255,0.16), rgba(9,18,34,0.88) 72%);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 22px; overflow: hidden;
+  }
+  .arena::after {
+    content: ""; position: absolute; left: 16px; right: 16px; bottom: 26px; height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.16), transparent);
+  }
+  .fighter {
+    position: relative; width: 118px; height: 142px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease;
+    z-index: 4;
+  }
+  .fighter.lunge-right { transform: translateX(48px) scale(1.06); }
+  .fighter.lunge-left { transform: translateX(-48px) scale(1.06); }
+  .fighter.lunge-heavy-right { transform: translateX(62px) scale(1.14) rotate(6deg); }
+  .fighter.lunge-heavy-left { transform: translateX(-62px) scale(1.14) rotate(-6deg); }
+  .fighter.recoil-left { transform: translateX(-22px) rotate(-10deg); }
+  .fighter.recoil-right { transform: translateX(22px) rotate(10deg); }
+  .fighter.fall-left { transform: translate(-18px, 28px) rotate(-78deg); opacity: 0.72; transition: transform 0.55s ease, opacity 0.55s ease; }
+  .fighter.fall-right { transform: translate(18px, 28px) rotate(78deg); opacity: 0.72; transition: transform 0.55s ease, opacity 0.55s ease; }
+  .fighter.hit { animation: flashHit 0.35s ease; }
+  @keyframes flashHit { 0%,100% { filter: none; } 50% { filter: brightness(2.2) drop-shadow(0 0 12px #ef476f); } }
+  .fighter.heal-glow { animation: healGlow 0.55s ease; }
+  @keyframes healGlow { 0%,100% { filter: none; } 50% { filter: drop-shadow(0 0 14px #06d6a0) brightness(1.3); } }
+  .fighter.frozen { filter: saturate(0.45) drop-shadow(0 0 12px #56cfe1); }
+
+  /* SVG parts for visual feedback */
+  .helmet-group { transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.45s ease; transform-origin: 50px 34px; }
+  .fighter.helmet-off .helmet-group { transform: translate(-26px, -36px) rotate(-55deg); opacity: 0; }
+  .fighter.p2.helmet-off .helmet-group { transform: translate(26px, -36px) rotate(55deg); opacity: 0; }
+
+  .shield-group { transition: transform 0.25s ease, opacity 0.35s ease; transform-origin: 30px 68px; }
+  .fighter.shield-broken .shield-group { transform: translate(-20px, 24px) rotate(-40deg) scale(0.7); opacity: 0.2; }
+  .fighter.p2.shield-broken .shield-group { transform: translate(20px, 24px) rotate(40deg) scale(0.7); opacity: 0.2; }
+
+  /* Visual barrier for Iron Stance / Bastion / Double guard */
+  .barrier {
+    position: absolute; top: 8px; bottom: 8px; width: 22px; border-radius: 99px;
+    border: 3px solid var(--cyan); background: rgba(86,207,225,0.22);
+    box-shadow: 0 0 18px rgba(86,207,225,0.85), inset 0 0 10px rgba(86,207,225,0.6);
+    opacity: 0; transform: scaleY(0.4); transition: all 0.2s ease; pointer-events: none;
+  }
+  .fighter.p1 .barrier { right: -10px; }
+  .fighter.p2 .barrier { left: -10px; }
+  .fighter.barrier-on .barrier { opacity: 1; transform: scaleY(1); }
+
+  /* Zone shield marker */
+  .zone-marker {
+    position: absolute; right: -6px; width: 10px; height: 24px; border-radius: 99px;
+    background: var(--cyan); box-shadow: 0 0 12px var(--cyan);
+    transition: top 0.18s ease, opacity 0.18s ease; opacity: 0;
+  }
+  .fighter.p2 .zone-marker { right: auto; left: -6px; background: var(--red); box-shadow: 0 0 12px var(--red); }
+  .zone-marker.show { opacity: 1; }
+  .zone-marker.head { top: 18px; }
+  .zone-marker.body { top: 58px; }
+  .zone-marker.legs { top: 96px; }
+
+  /* Floating skill/damage popups right on fighters */
+  .float-badge {
+    position: absolute; left: 50%; top: 14px; transform: translateX(-50%);
+    font-size: 13px; font-weight: 900; padding: 3px 9px; border-radius: 999px;
+    white-space: nowrap; pointer-events: none; opacity: 0; z-index: 15;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.6);
+  }
+  .float-badge.show { animation: floatUp 1.15s ease forwards; }
+  @keyframes floatUp {
+    0% { opacity: 0; transform: translate(-50%, 10px) scale(0.8); }
+    18% { opacity: 1; transform: translate(-50%, -4px) scale(1.08); }
+    80% { opacity: 1; transform: translate(-50%, -18px) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -30px) scale(0.95); }
+  }
+  .float-badge.dmg { background: var(--red); color: #fff; }
+  .float-badge.block { background: var(--cyan); color: #0b1628; }
+  .float-badge.heal { background: var(--green); color: #0b1628; }
+  .float-badge.skill { background: var(--gold); color: #111; top: -6px; font-size: 11px; }
+
+  /* Effect banner inside arena top */
+  .arena-banner {
+    position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+    background: rgba(9, 17, 32, 0.9); border: 1px solid var(--border);
+    color: var(--gold); font-size: 11.5px; font-weight: 800;
+    padding: 4px 12px; border-radius: 999px; white-space: nowrap;
+    opacity: 0; transition: opacity 0.2s ease; z-index: 12; pointer-events: none;
+  }
+  .arena-banner.show { opacity: 1; }
+
+  /* Controls */
+  .controls {
+    background: var(--card); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 18px; padding: 10px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .zone-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .col-title { font-size: 11px; font-weight: 900; text-align: center; margin-bottom: 4px; letter-spacing: 0.05em; }
+  .col-title.atk { color: #ff85a1; }
+  .col-title.def { color: #7cc4ff; }
+  .z-btn {
+    width: 100%; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.04);
+    color: var(--text); border-radius: 11px; padding: 9px 6px; font-size: 13px; font-weight: 800;
+    cursor: pointer; margin-bottom: 5px; transition: all 0.12s ease;
+  }
+  .z-btn:last-child { margin-bottom: 0; }
+  .z-btn.sel-atk { border-color: var(--red); background: rgba(239,71,111,0.24); color: #ffd6e0; }
+  .z-btn.sel-def { border-color: var(--cyan); background: rgba(86,207,225,0.22); color: #d8f8ff; }
+
+  .skill-toggle {
+    display: flex; align-items: center; justify-content: space-between;
+    border: 1px solid rgba(247,201,72,0.4); background: rgba(247,201,72,0.09);
+    border-radius: 11px; padding: 8px 10px; font-size: 12px; font-weight: 800; color: var(--gold);
+    cursor: pointer; transition: all 0.12s ease;
+  }
+  .skill-toggle.active { background: rgba(247,201,72,0.3); border-color: var(--gold); box-shadow: 0 0 12px rgba(247,201,72,0.35); }
+  .skill-toggle:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  /* END MODAL WITH STATS */
+  .modal {
+    position: fixed; inset: 0; z-index: 40; background: rgba(5, 10, 20, 0.9);
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal.active { display: flex; }
+  .modal-card {
+    width: 100%; max-width: 390px; max-height: 88dvh; overflow-y: auto;
+    background: #13223b; border: 1px solid var(--border);
+    border-radius: 22px; padding: 18px; text-align: center;
+  }
+  .modal-card h2 { margin: 0 0 6px; font-size: 24px; }
+  .modal-card .end-sub { margin: 0 0 12px; font-size: 13px; color: var(--muted); line-height: 1.35; }
+  .stats-box {
+    text-align: left; background: rgba(9, 17, 32, 0.72); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 14px; padding: 10px 12px; margin-bottom: 12px; font-size: 12px;
+  }
+  .stats-title {
+    font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--gold); margin: 0 0 6px;
+  }
+  .stat-row {
+    padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.07); line-height: 1.32;
+  }
+  .stat-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .stat-row b { color: #fff; }
+  .stat-row .tag-used { color: var(--red); font-weight: 800; }
+  .stat-row .tag-unused { color: var(--muted); }
+</style>
+</head>
+<body>
+<canvas id="snow-canvas"></canvas>
+<canvas id="fx-canvas"></canvas>
+
+<div class="app" id="app">
+  <!-- MENU SCREEN -->
+  <div class="screen active" id="screen-menu">
+    <div class="topbar">
+      <div class="pill gold">❄ Побед: <span id="wins-count">0</span></div>
+      <button class="icon-btn" id="sound-btn" aria-label="Звук">🔊</button>
+    </div>
+
+    <div class="hero">
+      <div class="badge">АДВЕНТ-ТУРНИР • 2026</div>
+      <h1>РЫЦАРСКИЙ <span>БОЙ</span></h1>
+      <p class="subtitle">Выбери свой козырь и соперника. Каждый приём виден в бою — а в финале откроется полный разбор, что применял бот!</p>
+    </div>
+
+    <div class="arena-preview" id="menu-preview"></div>
+
+    <div class="panel">
+      <div class="section-label">Твой допприём (1 раз за бой)</div>
+      <div class="seg-row" id="player-skill-row">
+        <button class="seg-btn active" data-skill="feint">Финт<small>бьёт сквозь щит</small></button>
+        <button class="seg-btn" data-skill="iron">Стойка<small>синий барьер</small></button>
+        <button class="seg-btn" data-skill="lunge">Выпад<small>удар x2 + пролом</small></button>
+      </div>
+
+      <div class="section-label">Соперник (свой уникальный набор)</div>
+      <div class="seg-row" id="diff-row">
+        <button class="seg-btn active" data-diff="0">Оруженосец<small>3 трюка</small></button>
+        <button class="seg-btn" data-diff="1">Хитрый<small>другие 3</small></button>
+        <button class="seg-btn" data-diff="2">Мастер<small>тяжёлые 3</small></button>
+      </div>
+
+      <button class="cta gold" id="btn-start">⚔️ В БОЙ!</button>
+    </div>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div class="screen" id="screen-game">
+    <div class="topbar">
+      <div class="pill gold">❄ Побед: <span id="wins-count-2">0</span></div>
+      <div style="display:flex;gap:6px;">
+        <button class="pill" id="btn-menu" style="cursor:pointer;">Меню</button>
+        <button class="icon-btn" id="sound-btn-2" aria-label="Звук">🔊</button>
+      </div>
+    </div>
+
+    <div class="hud-grid">
+      <div class="hp-card" id="p1-card">
+        <div class="hp-name p1"><span>Ты</span> <span class="rage-tag" id="p1-rage" style="display:none;">ЯРОСТЬ</span></div>
+        <div class="hp-bar"><div class="hp-fill p1" id="p1-bar" style="width:100%"></div></div>
+        <div class="hearts" id="p1-hearts"></div>
+      </div>
+      <div class="hp-card" id="p2-card">
+        <div class="hp-name p2"><span id="p2-label">Бот</span> <span class="rage-tag" id="p2-rage" style="display:none;">ЯРОСТЬ</span></div>
+        <div class="hp-bar"><div class="hp-fill p2" id="p2-bar" style="width:100%"></div></div>
+        <div class="hearts" id="p2-hearts"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="timer-row">
+        <span id="round-label">Раунд 1</span>
+        <span class="mid" id="turn-hint">Выбери удар и щит</span>
+        <span id="timer-sec">8с</span>
+      </div>
+      <div class="timer-track"><div class="timer-fill" id="timer-fill"></div></div>
+    </div>
+
+    <div class="arena" id="arena">
+      <div class="arena-banner" id="arena-banner"></div>
+      <div class="fighter p1" id="fighter-1">
+        <div id="svg-1"></div>
+        <div class="barrier"></div>
+        <div class="zone-marker" id="def-marker-1"></div>
+        <div class="float-badge dmg" id="fb-1"></div>
+        <div class="float-badge skill" id="fb-skill-1"></div>
+      </div>
+      <div class="fighter p2" id="fighter-2">
+        <div id="svg-2"></div>
+        <div class="barrier"></div>
+        <div class="zone-marker" id="def-marker-2"></div>
+        <div class="float-badge dmg" id="fb-2"></div>
+        <div class="float-badge skill" id="fb-skill-2"></div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="zone-cols">
+        <div>
+          <div class="col-title atk">⚔️ УДАР</div>
+          <button class="z-btn" data-type="atk" data-zone="head">Голова</button>
+          <button class="z-btn" data-type="atk" data-zone="body">Корпус</button>
+          <button class="z-btn" data-type="atk" data-zone="legs">Ноги</button>
+        </div>
+        <div>
+          <div class="col-title def">🛡 ЩИТ</div>
+          <button class="z-btn" data-type="def" data-zone="head">Голова</button>
+          <button class="z-btn" data-type="def" data-zone="body">Корпус</button>
+          <button class="z-btn" data-type="def" data-zone="legs">Ноги</button>
+        </div>
+      </div>
+      <button class="skill-toggle" id="btn-skill">
+        <span id="skill-btn-label">✨ Приём: Финт</span>
+        <span id="skill-btn-state">ГОТОВ</span>
+      </button>
+      <button class="cta gold" id="btn-go" disabled>В БОЙ!</button>
+    </div>
+  </div>
+</div>
+
+<!-- LORE INTRO MODAL -->
+<div class="modal active" id="lore-modal">
+  <div class="modal-card lore-card">
+    <div class="lore-badge">🏰 ЗАМОК БЕЛЬВЕР • БАЛЕАРСКИЕ ОСТРОВА</div>
+    <h2>Турнир у Бельвера</h2>
+    <p class="lore-text">
+      Над заливом Пальмы, в стенах редчайшего круглого <b>замка Бельвер</b>, сходится зимний рыцарский турнир.<br><br>
+      Сюда съехались лучшие бойцы Балеарских островов — от дерзкого оруженосца до хитроумного мастера. Выбери свой козырь, выйди на арену и докажи, кто достоин забрать <b>кубок Бельвера</b>!
+    </p>
+    <button class="cta gold" id="btn-lore-ok">К выбору бойца ⚔️</button>
+  </div>
+</div>
+
+<!-- END MODAL WITH FULL BOT REVEAL & BATTLE STATS -->
+<div class="modal" id="end-modal">
+  <div class="modal-card">
+    <h2 id="end-title">Победа!</h2>
+    <p class="end-sub" id="end-text"></p>
+
+    <div class="stats-box">
+      <div class="stats-title" id="boss-pack-title">Набор приёмов соперника</div>
+      <div id="boss-pack-list"></div>
+    </div>
+
+    <div class="stats-box">
+      <div class="stats-title">Что случилось в бою</div>
+      <div id="battle-log-list"></div>
+    </div>
+
+    <button class="cta gold" id="btn-rematch" style="margin-bottom:8px;">Реванш</button>
+    <button class="cta red" id="btn-end-menu">В меню</button>
+  </div>
+</div>
+
+<script>
+const ZONES = ['head', 'body', 'legs'];
+const ZONE_RU = { head: 'Голова', body: 'Корпус', legs: 'Ноги' };
+const MAX_HP = 5;
+
+const PLAYER_SKILLS = {
+  feint: { name: 'Финт', desc: 'удар игнорирует щит и сбивает его' },
+  iron:  { name: 'Стойка', desc: 'синий барьер гасит любой удар' },
+  lunge: { name: 'Выпад', desc: 'мощный рывок на 2 HP' }
+};
+
+// 3 чётких, непересекающихся и ВИДИМЫХ в бою набора приёмов
+const BOSS_POOLS = [
+  {
+    name: 'Оруженосец',
+    color: '#dc2626', accent: '#93c5fd',
+    skills: [
+      { id: 'snow_poke', name: 'Снежок в шлем', desc: 'сильный удар по голове (+1 HP)', type: 'head_bonus' },
+      { id: 'patch', name: 'Подорожник', desc: 'лечит себя на +1 HP (зелёная вспышка)', type: 'heal_1' },
+      { id: 'lucky_block', name: 'Крепкий заслон', desc: 'ставит барьер и гасит 1 урон', type: 'block_one' }
+    ]
+  },
+  {
+    name: 'Хитрый',
+    color: '#7c3aed', accent: '#fcd34d',
+    skills: [
+      { id: 'rusty_feint', name: 'Ржавый финт', desc: 'пробивает твой щит насквозь', type: 'pierce_all' },
+      { id: 'frost_dust', name: 'Морозная пыль', desc: 'сбивает твою Ярость (ледяная вспышка)', type: 'break_rage' },
+      { id: 'counter_bite', name: 'Укус в ответ', desc: 'если заблокировал — колет на 1 HP', type: 'counter' }
+    ]
+  },
+  {
+    name: 'Мастер',
+    color: '#b91c1c', accent: '#f7c948',
+    skills: [
+      { id: 'breaker', name: 'Раскол', desc: 'тяжёлый пролом на 2 HP (тряска экрана)', type: 'dmg_2' },
+      { id: 'bastion', name: 'Бастион', desc: 'полный синий барьер от любого удара', type: 'full_def' },
+      { id: 'mirror', name: 'Зеркальный щит', desc: 'отражает твой удар обратно в тебя', type: 'reflect' }
+    ]
+  }
+];
+
+let state = {
+  wins: Number(localStorage.getItem('knight_wins_2026') || 0),
+  sound: true,
+  diff: 0,
+  p1Skill: 'feint',
+  p1SkillUsed: false,
+  p1Hp: MAX_HP, p2Hp: MAX_HP,
+  p1Streak: 0, p2Streak: 0,
+  round: 1,
+  selAtk: null, selDef: null, useSkill: false,
+  timer: null, timeLeft: 8,
+  busy: false,
+  // Статистика боя
+  battleEvents: [],
+  botSkillCounts: {}
+};
+
+// Возвращённый выраженный рыцарский шлем с забралом и нормальным плюмажем (не колпак!)
+function knightSVG(primary, accent, flip = false) {
+  const t = flip ? 'scale(-1,1) translate(-100,0)' : '';
+  return `<svg viewBox="0 0 100 120" width="104" height="122">
+    <g transform="${t}">
+      <!-- Ноги -->
+      <rect x="37" y="88" width="10" height="22" rx="4" fill="#64748b" stroke="#1e293b" stroke-width="2"/>
+      <rect x="53" y="88" width="10" height="22" rx="4" fill="#64748b" stroke="#1e293b" stroke-width="2"/>
+      <!-- Торс / кираса -->
+      <rect x="32" y="50" width="36" height="39" rx="9" fill="${primary}" stroke="#1e293b" stroke-width="2.5"/>
+      <rect x="32" y="63" width="36" height="8" fill="${accent}"/>
+      <!-- Меч -->
+      <g transform="rotate(-30 72 62)">
+        <rect x="69" y="18" width="7" height="46" rx="3" fill="#e2e8f0" stroke="#475569" stroke-width="1.8"/>
+        <rect x="60" y="60" width="25" height="6" rx="3" fill="${accent}" stroke="#1e293b" stroke-width="1.5"/>
+      </g>
+      <!-- Щит (отдельная группа для анимации сбивания) -->
+      <g class="shield-group">
+        <path d="M16 54 H42 V73 Q29 90 16 73 Z" fill="${primary}" stroke="${accent}" stroke-width="3.2"/>
+        <path d="M29 58 V82 M20 66 H38" stroke="rgba(255,255,255,0.45)" stroke-width="2"/>
+      </g>
+      <!-- Шлем с забралом и плюмажем (отдельная группа для слетания при финише) -->
+      <g class="helmet-group">
+        <!-- Плюмаж сзади/сбоку -->
+        <path d="M40 20 Q24 8 20 26 Q32 22 40 26 Z" fill="${accent}" stroke="#1e293b" stroke-width="1.5"/>
+        <!-- Купол шлема -->
+        <path d="M32 34 C32 16, 68 16, 68 34 L68 46 Q50 52 32 46 Z" fill="#cbd5e1" stroke="#1e293b" stroke-width="2.6"/>
+        <!-- Полоса на шлеме -->
+        <path d="M48 19 V48" stroke="#94a3b8" stroke-width="2"/>
+        <!-- Забрало (прорезь для глаз) -->
+        <rect x="42" y="31" width="22" height="7" rx="3" fill="#0f172a"/>
+        <!-- Вентиляция -->
+        <circle cx="58" cy="42" r="1.4" fill="#334155"/>
+        <circle cx="62" cy="42" r="1.4" fill="#334155"/>
+      </g>
+    </g>
+  </svg>`;
+}
+
+function renderMenuPreview() {
+  const b = BOSS_POOLS[state.diff];
+  document.getElementById('menu-preview').innerHTML =
+    knightSVG('#2563eb', '#f7c948', false) +
+    '<div class="vs-badge">VS</div>' +
+    knightSVG(b.color, b.accent, true);
+}
+renderMenuPreview();
+document.getElementById('svg-1').innerHTML = knightSVG('#2563eb', '#f7c948', false);
+
+function updateWinsUI() {
+  document.getElementById('wins-count').textContent = state.wins;
+  document.getElementById('wins-count-2').textContent = state.wins;
+}
+updateWinsUI();
+
+// Audio & Vibration
+let audioCtx = null;
+function beep(freq, dur = 0.09, type = 'triangle', vol = 0.12) {
+  if (!state.sound) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.value = vol;
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch(e){}
+}
+function vibrate(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch(e){} }
+
+// Snow & FX Canvas
+const snowC = document.getElementById('snow-canvas');
+const sCtx = snowC.getContext('2d');
+const fxC = document.getElementById('fx-canvas');
+const fCtx = fxC.getContext('2d');
+let flakes = [], sparks = [];
+function resizeCanvases() {
+  snowC.width = fxC.width = window.innerWidth;
+  snowC.height = fxC.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvases);
+resizeCanvases();
+for (let i = 0; i < 34; i++) {
+  flakes.push({ x: Math.random() * snowC.width, y: Math.random() * snowC.height, r: 1 + Math.random() * 2.1, v: 0.4 + Math.random() * 0.9 });
+}
+function burstSparks(x, y, color = '#f7c948', count = 20) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 2.2 + Math.random() * 5.8;
+    sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, color });
+  }
+}
+function animLoop() {
+  sCtx.clearRect(0, 0, snowC.width, snowC.height);
+  sCtx.fillStyle = 'rgba(255,255,255,0.6)';
+  flakes.forEach(f => {
+    f.y += f.v; f.x += Math.sin(f.y * 0.02) * 0.3;
+    if (f.y > snowC.height) { f.y = -4; f.x = Math.random() * snowC.width; }
+    sCtx.beginPath(); sCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2); sCtx.fill();
+  });
+  fCtx.clearRect(0, 0, fxC.width, fxC.height);
+  sparks = sparks.filter(p => p.life > 0.04);
+  sparks.forEach(p => {
+    p.x += p.vx; p.y += p.vy; p.vy += 0.14; p.life -= 0.04;
+    fCtx.globalAlpha = p.life; fCtx.fillStyle = p.color;
+    fCtx.beginPath(); fCtx.arc(p.x, p.y, 3.6 * p.life, 0, Math.PI * 2); fCtx.fill();
+  });
+  fCtx.globalAlpha = 1;
+  requestAnimationFrame(animLoop);
+}
+animLoop();
+
+// Menu bindings
+document.querySelectorAll('#player-skill-row .seg-btn').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('#player-skill-row .seg-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.p1Skill = btn.dataset.skill;
+    beep(520, 0.05);
+  };
+});
+document.querySelectorAll('#diff-row .seg-btn').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('#diff-row .seg-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.diff = Number(btn.dataset.diff);
+    renderMenuPreview();
+    beep(480, 0.05);
+  };
+});
+function toggleSound() {
+  state.sound = !state.sound;
+  const ico = state.sound ? '🔊' : '🔇';
+  document.getElementById('sound-btn').textContent = ico;
+  document.getElementById('sound-btn-2').textContent = ico;
+}
+document.getElementById('sound-btn').onclick = toggleSound;
+document.getElementById('sound-btn-2').onclick = toggleSound;
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function resetFighterVisuals() {
+  const f1 = document.getElementById('fighter-1');
+  const f2 = document.getElementById('fighter-2');
+  f1.className = 'fighter p1';
+  f2.className = 'fighter p2';
+}
+
+function startGame() {
+  const boss = BOSS_POOLS[state.diff];
+  document.getElementById('svg-2').innerHTML = knightSVG(boss.color, boss.accent, true);
+  state.p1Hp = MAX_HP; state.p2Hp = MAX_HP;
+  state.p1Streak = 0; state.p2Streak = 0;
+  state.p1SkillUsed = false;
+  state.round = 1;
+  state.battleEvents = [];
+  state.botSkillCounts = {};
+  document.getElementById('p2-label').textContent = `Бот • ${boss.name}`;
+  document.getElementById('arena-banner').classList.remove('show');
+  resetFighterVisuals();
+  showScreen('screen-game');
+  renderHUD();
+  beginTurn();
+}
+
+document.getElementById('btn-lore-ok').onclick = () => {
+  document.getElementById('lore-modal').classList.remove('active');
+  beep(520, 0.06);
+};
+
+document.getElementById('btn-start').onclick = startGame;
+document.getElementById('btn-menu').onclick = () => { clearInterval(state.timer); showScreen('screen-menu'); };
+document.getElementById('btn-end-menu').onclick = () => {
+  document.getElementById('end-modal').classList.remove('active');
+  showScreen('screen-menu');
+};
+document.getElementById('btn-rematch').onclick = () => {
+  document.getElementById('end-modal').classList.remove('active');
+  startGame();
+};
+
+function renderHUD() {
+  const h = (n) => '❤️'.repeat(Math.max(0, n)) + '🖤'.repeat(Math.max(0, MAX_HP - n));
+  document.getElementById('p1-bar').style.width = `${(state.p1Hp / MAX_HP) * 100}%`;
+  document.getElementById('p2-bar').style.width = `${(state.p2Hp / MAX_HP) * 100}%`;
+  document.getElementById('p1-hearts').textContent = h(state.p1Hp);
+  document.getElementById('p2-hearts').textContent = h(state.p2Hp);
+  document.getElementById('p1-card').classList.toggle('low', state.p1Hp === 1);
+  document.getElementById('p2-card').classList.toggle('low', state.p2Hp === 1);
+  document.getElementById('p1-rage').style.display = state.p1Streak >= 2 ? 'inline-block' : 'none';
+  document.getElementById('p2-rage').style.display = state.p2Streak >= 2 ? 'inline-block' : 'none';
+  document.getElementById('round-label').textContent = `Раунд ${state.round}`;
+}
+
+function beginTurn() {
+  state.busy = false;
+  state.selAtk = null; state.selDef = null; state.useSkill = false;
+  document.querySelectorAll('.z-btn').forEach(b => b.classList.remove('sel-atk', 'sel-def'));
+  document.getElementById('btn-go').disabled = true;
+
+  const skBtn = document.getElementById('btn-skill');
+  skBtn.disabled = state.p1SkillUsed;
+  skBtn.classList.remove('active');
+  document.getElementById('skill-btn-label').textContent = `✨ ${PLAYER_SKILLS[state.p1Skill].name}`;
+  document.getElementById('skill-btn-state').textContent = state.p1SkillUsed ? 'ИСПОЛЬЗОВАН' : 'ГОТОВ';
+
+  document.getElementById('def-marker-1').className = 'zone-marker';
+  document.getElementById('def-marker-2').className = 'zone-marker';
+
+  clearInterval(state.timer);
+  state.timeLeft = 8;
+  updateTimerUI();
+  state.timer = setInterval(() => {
+    state.timeLeft -= 0.1;
+    if (state.timeLeft <= 0) {
+      clearInterval(state.timer);
+      if (!state.selAtk) state.selAtk = ZONES[Math.floor(Math.random() * 3)];
+      if (!state.selDef) state.selDef = ZONES[Math.floor(Math.random() * 3)];
+      submitChoice();
+    }
+    updateTimerUI();
+  }, 100);
+}
+
+function updateTimerUI() {
+  document.getElementById('timer-sec').textContent = `${Math.max(0, Math.ceil(state.timeLeft))}с`;
+  document.getElementById('timer-fill').style.width = `${Math.max(0, (state.timeLeft / 8) * 100)}%`;
+}
+
+document.querySelectorAll('.z-btn').forEach(btn => {
+  btn.onclick = () => {
+    if (state.busy) return;
+    const type = btn.dataset.type, zone = btn.dataset.zone;
+    document.querySelectorAll(`.z-btn[data-type="${type}"]`).forEach(b => b.classList.remove(type === 'atk' ? 'sel-atk' : 'sel-def'));
+    btn.classList.add(type === 'atk' ? 'sel-atk' : 'sel-def');
+    if (type === 'atk') state.selAtk = zone;
+    else {
+      state.selDef = zone;
+      document.getElementById('def-marker-1').className = `zone-marker show ${zone}`;
+    }
+    beep(type === 'atk' ? 420 : 540, 0.04);
+    document.getElementById('btn-go').disabled = !(state.selAtk && state.selDef);
+  };
+});
+
+document.getElementById('btn-skill').onclick = () => {
+  if (state.busy || state.p1SkillUsed) return;
+  state.useSkill = !state.useSkill;
+  document.getElementById('btn-skill').classList.toggle('active', state.useSkill);
+  document.getElementById('skill-btn-state').textContent = state.useSkill ? 'АКТИВЕН!' : 'ГОТОВ';
+  beep(state.useSkill ? 740 : 380, 0.06);
+};
+
+document.getElementById('btn-go').onclick = submitChoice;
+
+function showFloat(id, text, cls) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.className = `float-badge ${cls}`;
+  void el.offsetWidth;
+  el.classList.add('show');
+}
+
+function submitChoice() {
+  if (state.busy) return;
+  clearInterval(state.timer);
+  const c1 = { atk: state.selAtk, def: state.selDef, useSkill: state.useSkill };
+  if (c1.useSkill) state.p1SkillUsed = true;
+
+  const botAtk = ZONES[Math.floor(Math.random() * 3)];
+  const botDef = ZONES[Math.floor(Math.random() * 3)];
+  const pool = BOSS_POOLS[state.diff].skills;
+  // Бот использует свой трюк с шансом 55%
+  const botSkill = Math.random() < 0.55 ? pool[Math.floor(Math.random() * pool.length)] : null;
+  resolveRound(c1, { atk: botAtk, def: botDef }, botSkill);
+}
+
+function resolveRound(c1, c2, botSkill) {
+  state.busy = true;
+  const f1 = document.getElementById('fighter-1');
+  const f2 = document.getElementById('fighter-2');
+  const banner = document.getElementById('arena-banner');
+  const app = document.getElementById('app');
+
+  document.getElementById('def-marker-1').className = `zone-marker show ${c1.def}`;
+  document.getElementById('def-marker-2').className = `zone-marker show ${c2.def}`;
+
+  const p1SkillActive = c1.useSkill ? state.p1Skill : null;
+  const bType = botSkill ? botSkill.type : null;
+
+  // ВИЗУАЛЬНЫЕ ЭФФЕКТЫ ДО/ВО ВРЕМЯ СТОЛКНОВЕНИЯ
+  if (p1SkillActive === 'iron') f1.classList.add('barrier-on');
+  if (bType === 'block_one' || bType === 'full_def') f2.classList.add('barrier-on');
+  if (bType === 'break_rage') f1.classList.add('frozen');
+
+  f1.classList.add(p1SkillActive === 'lunge' ? 'lunge-heavy-right' : 'lunge-right');
+  f2.classList.add(bType === 'dmg_2' ? 'lunge-heavy-left' : 'lunge-left');
+
+  if (botSkill) {
+    banner.textContent = `⚡ Бот: ${botSkill.name}`;
+    banner.classList.add('show');
+    showFloat('fb-skill-2', botSkill.name, 'skill');
+    state.botSkillCounts[botSkill.name] = (state.botSkillCounts[botSkill.name] || 0) + 1;
+  } else if (p1SkillActive) {
+    banner.textContent = `✨ Ты: ${PLAYER_SKILLS[p1SkillActive].name}`;
+    banner.classList.add('show');
+  }
+  if (p1SkillActive) showFloat('fb-skill-1', PLAYER_SKILLS[p1SkillActive].name, 'skill');
+
+  beep(180, 0.12, 'sawtooth', 0.14);
+
+  setTimeout(() => {
+    const rect = document.getElementById('arena').getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+
+    if (bType === 'break_rage') state.p1Streak = 0;
+
+    // Урон по боту
+    let p2Blocked = (c1.atk === c2.def);
+    if (bType === 'full_def') p2Blocked = true;
+    if (p1SkillActive === 'feint') {
+      p2Blocked = false;
+      f2.classList.add('shield-broken');
+    }
+
+    let dmgToP2 = 0;
+    if (!p2Blocked) {
+      dmgToP2 = state.p1Streak >= 2 ? 2 : 1;
+      if (p1SkillActive === 'lunge') dmgToP2 = 2;
+      if (bType === 'block_one') dmgToP2 = Math.max(0, dmgToP2 - 1);
+      if (bType === 'reflect') dmgToP2 = 0;
+    }
+
+    // Урон по игроку
+    let p1Blocked = (c2.atk === c1.def);
+    if (bType === 'pierce_all') {
+      p1Blocked = false;
+      f1.classList.add('shield-broken');
+    }
+    if (p1SkillActive === 'iron') p1Blocked = true;
+
+    let dmgToP1 = 0;
+    if (!p1Blocked) {
+      dmgToP1 = state.p2Streak >= 2 ? 2 : 1;
+      if (bType === 'head_bonus' && c2.atk === 'head') dmgToP1 += 1;
+      if (bType === 'dmg_2') dmgToP1 = 2;
+    }
+    if (bType === 'counter' && p2Blocked) dmgToP1 += 1;
+    if (bType === 'reflect' && !p2Blocked) dmgToP1 += 1;
+
+    if (bType === 'heal_1') {
+      state.p2Hp = Math.min(MAX_HP, state.p2Hp + 1);
+      f2.classList.add('heal-glow');
+      showFloat('fb-2', '+1 HP', 'heal');
+    }
+
+    state.p2Hp = Math.max(0, state.p2Hp - dmgToP2);
+    state.p1Hp = Math.max(0, state.p1Hp - dmgToP1);
+
+    state.p1Streak = dmgToP2 > 0 ? state.p1Streak + 1 : 0;
+    state.p2Streak = dmgToP1 > 0 ? state.p2Streak + 1 : 0;
+
+    // Визуальный отклик урона и блока
+    if (dmgToP1 > 0) {
+      f1.classList.add('hit', 'recoil-left');
+      showFloat('fb-1', `-${dmgToP1} HP`, 'dmg');
+      vibrate(70);
+    } else {
+      showFloat('fb-1', 'БЛОК!', 'block');
+    }
+    if (dmgToP2 > 0) {
+      f2.classList.add('hit', 'recoil-right');
+      showFloat('fb-2', `-${dmgToP2} HP`, 'dmg');
+      vibrate(45);
+    } else if (bType !== 'heal_1') {
+      showFloat('fb-2', 'БЛОК!', 'block');
+    }
+
+    if (dmgToP1 >= 2 || dmgToP2 >= 2) {
+      app.classList.add('shake-hard');
+      burstSparks(cx, cy, '#ff4d6d', 30);
+      beep(110, 0.18, 'square', 0.18);
+    } else if (dmgToP1 > 0 || dmgToP2 > 0) {
+      app.classList.add('shake');
+      burstSparks(cx, cy, '#f7c948', 20);
+      beep(140, 0.12, 'square', 0.14);
+    } else {
+      burstSparks(cx, cy, '#56cfe1', 16);
+      beep(680, 0.1, 'triangle', 0.14);
+    }
+
+    // Сохраняем в статистику раунда
+    let ev = `Р${state.round}: ты ${ZONE_RU[c1.atk]} (${dmgToP2 > 0 ? `-${dmgToP2} HP` : 'блок'})`;
+    if (p1SkillActive) ev += ` [${PLAYER_SKILLS[p1SkillActive].name}]`;
+    ev += ` • бот ${ZONE_RU[c2.atk]} (${dmgToP1 > 0 ? `-${dmgToP1} HP` : 'блок'})`;
+    if (botSkill) ev += ` [⚡${botSkill.name}]`;
+    state.battleEvents.push(ev);
+
+    renderHUD();
+
+    setTimeout(() => {
+      f1.classList.remove('lunge-right', 'lunge-heavy-right', 'recoil-left', 'hit', 'barrier-on', 'frozen', 'shield-broken');
+      f2.classList.remove('lunge-left', 'lunge-heavy-left', 'recoil-right', 'hit', 'barrier-on', 'heal-glow', 'shield-broken');
+      app.classList.remove('shake', 'shake-hard');
+
+      if (state.p1Hp <= 0 || state.p2Hp <= 0) {
+        if (state.p2Hp <= 0) {
+          f2.classList.add('fall-right', 'helmet-off');
+        }
+        if (state.p1Hp <= 0) {
+          f1.classList.add('fall-left', 'helmet-off');
+        }
+        setTimeout(finishGame, 680);
+      } else {
+        state.round += 1;
+        setTimeout(() => {
+          banner.classList.remove('show');
+          beginTurn();
+        }, 700);
+      }
+    }, 520);
+  }, 240);
+}
+
+function finishGame() {
+  const modal = document.getElementById('end-modal');
+  const title = document.getElementById('end-title');
+  const text = document.getElementById('end-text');
+  const boss = BOSS_POOLS[state.diff];
+
+  if (state.p1Hp <= 0 && state.p2Hp <= 0) {
+    title.textContent = '🤝 Ничья!';
+    text.textContent = 'Оба рыцаря рухнули одновременно. Шлемы улетели в снег!';
+  } else if (state.p2Hp <= 0) {
+    title.textContent = '🏆 Победа!';
+    text.textContent = `Ты сбил шлем и одолел соперника «${boss.name}»!`;
+    state.wins += 1;
+    localStorage.setItem('knight_wins_2026', String(state.wins));
+    updateWinsUI();
+    beep(660, 0.14); setTimeout(() => beep(880, 0.2), 140);
+  } else {
+    title.textContent = '💀 Поражение';
+    text.textContent = `«${boss.name}» оказался хитрее. Ниже — полный разбор его арсенала:`;
+    beep(220, 0.25, 'sawtooth', 0.12);
+  }
+
+  // Показываем весь пак приёмов этого бота и сколько раз он каждый применил
+  document.getElementById('boss-pack-title').textContent = `Набор приёмов бота «${boss.name}»`;
+  document.getElementById('boss-pack-list').innerHTML = boss.skills.map(sk => {
+    const cnt = state.botSkillCounts[sk.name] || 0;
+    const status = cnt > 0
+      ? `<span class="tag-used">применил ${cnt}×</span>`
+      : `<span class="tag-unused">не выпал</span>`;
+    return `<div class="stat-row"><b>${sk.name}</b> — ${sk.desc} (${status})</div>`;
+  }).join('');
+
+  document.getElementById('battle-log-list').innerHTML = state.battleEvents
+    .map(e => `<div class="stat-row">${e}</div>`).join('');
+
+  modal.classList.add('active');
+}
+</script>
+</body>
+</html>
